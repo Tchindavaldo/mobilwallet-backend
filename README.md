@@ -338,8 +338,8 @@ Config : `PAWAPAY_BASE`, `PAWAPAY_API_TOKEN`, `PAWAPAY_COUNTRY` (CMR), `PAWAPAY_
 
 ## Déploiement (Fly.io)
 
-`fly.toml` garde la machine **toujours allumée** (`auto_stop_machines = 'off'`,
-`min_machines_running = 1`). Pendant la phase de test, on l'allume/éteint à la demande
+`fly.toml` arrête la machine **automatiquement quand elle est inactive** (`auto_stop_machines = 'stop'`,
+`min_machines_running = 0`) et la redémarre sur trafic entrant (~5–15 s). On peut aussi l'allumer/éteindre à la demande
 depuis GitHub (onglet **Actions**, bouton *Run workflow*) :
 
 - **Fly — allumer (permanent)** (`.github/workflows/fly-on.yml`) : démarre la machine et
@@ -347,12 +347,12 @@ depuis GitHub (onglet **Actions**, bouton *Run workflow*) :
 - **Fly — éteindre** (`.github/workflows/fly-off.yml`) : arrête la machine et empêche
   son redémarrage sur trafic entrant.
 
-**Arrêt nocturne automatique** : fait par le Worker Cloudflare `fly-night-worker`
-(minuit / 4 h heure du Cameroun, crons `0 23 * * *` et `0 3 * * *` UTC, cf.
+**Plage d'allumage automatique** : faite par le Worker Cloudflare `fly-night-worker`
+(allumé 9 h – 15 h heure du Cameroun, éteint le reste du temps ; crons `0 8 * * *` et `0 14 * * *` UTC, cf.
 `ops/fly-night-worker/README.md`). Les deux workflows ci-dessus sont manuels seulement.
 
 Prérequis : secret de dépôt `FLY_API_TOKEN` (`fly tokens create deploy -a mobilwallet-backend`).
-Un `fly deploy` ré-applique `fly.toml`, donc rallume la machine en mode permanent.
+Un `fly deploy` ré-applique `fly.toml` (arrêt auto si inactive, redémarrage sur trafic), même hors plage 9 h – 15 h.
 
 ## Tests manuels
 

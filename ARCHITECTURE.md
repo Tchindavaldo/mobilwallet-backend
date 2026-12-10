@@ -221,7 +221,7 @@ ai_browser2/
 │       └── 033_reserve_payout_by_network.sql  Fonction : payout débité d'un solde opérateur (même réseau / interréseau).
 │
 ├── docs/openapi.json             Swagger versionné (régénérer via scripts/dump_openapi.py).
-├── fly.toml                      Déploiement Fly.io : machine toujours allumée (auto_stop off).
+├── fly.toml                      Déploiement Fly.io : arrêt auto si inactive, redémarrage sur trafic.
 ├── .github/workflows/            Actions manuelles : fly-on.yml (allumer, permanent) /
 │                                 fly-off.yml (éteindre complètement). Secret FLY_API_TOKEN.
 ├── scripts/dump_openapi.py       Dump du schéma OpenAPI.

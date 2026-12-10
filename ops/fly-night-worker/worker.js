@@ -1,8 +1,10 @@
-// Worker Cloudflare : arrêt nocturne de la machine Fly MobileWallet.
-// 23:00 UTC (minuit Cameroun) : éteint (plus de redémarrage sur trafic).
-// 03:00 UTC (4 h Cameroun)    : rallume en permanent.
+// Worker Cloudflare : plage d'allumage de la machine Fly MobileWallet.
+// 08:00 UTC (9 h Cameroun)  : rallume, avec arrêt auto si inactive
+//                             (redémarre sur trafic entrant).
+// 14:00 UTC (15 h Cameroun) : éteint (plus de redémarrage sur trafic).
 // Secret FLY_API_TOKEN absent = ne fait RIEN (inactif tant qu'il n'est pas posé).
 const API = 'https://api.machines.dev/v1';
+const OFF_CRON = '0 14 * * *'; // doit correspondre au cron d'extinction déclaré dans Cloudflare
 
 async function fly(env, method, path, body) {
   const res = await fetch(`${API}/apps/${env.FLY_APP}${path}`, {
@@ -51,7 +53,7 @@ async function run(env, action) {
       await setAuto(env, m, false, 'stop');
       await fly(env, 'POST', `/machines/${m.id}/stop`).catch(e => console.log(`[fly-night] stop ${m.id}: ${e.message}`));
     } else {
-      await setAuto(env, m, true, 'off');
+      await setAuto(env, m, true, 'stop');
       await startWithRetry(env, m.id);
     }
     console.log(`[fly-night] ${action} ✓ ${m.id}`);
@@ -60,6 +62,6 @@ async function run(env, action) {
 
 export default {
   async scheduled(event, env) {
-    await run(env, event.cron === '0 23 * * *' ? 'off' : 'on');
+    await run(env, event.cron === OFF_CRON ? 'off' : 'on');
   },
 };
