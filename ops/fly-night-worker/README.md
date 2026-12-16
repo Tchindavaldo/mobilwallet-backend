@@ -7,8 +7,8 @@ Plage d'allumage de la machine Fly `mobilwallet-backend` (9 h – 15 h Cameroun)
   machine s'arrête ensuite d'elle-même quand elle est inactive et redémarre sur
   trafic entrant. Le démarrage attend 5 s puis réessaie toutes les 5 s pendant
   1 min (Fly refuse le start, 412, pendant les ~2 s où il applique la nouvelle config).
-- `0 14 * * *` UTC (15 h Cameroun) : autostart off + arrêt (aucun redémarrage sur
-  trafic jusqu'au lendemain 9 h).
+- `0 14 * * *` UTC (15 h Cameroun) : arrêt, autostart gardé : une requête (paiement,
+  webhook pawaPay) rallume la machine, qui se rendort quand elle est inactive.
 
 ⚠️ `OFF_CRON` dans `worker.js` doit être identique au cron d'extinction déclaré dans
 Cloudflare (Workers > fly-night-worker > Settings > Triggers).

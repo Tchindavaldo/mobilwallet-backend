@@ -1,7 +1,8 @@
 // Worker Cloudflare : plage d'allumage de la machine Fly MobileWallet.
 // 08:00 UTC (9 h Cameroun)  : rallume, avec arrêt auto si inactive
 //                             (redémarre sur trafic entrant).
-// 14:00 UTC (15 h Cameroun) : éteint (plus de redémarrage sur trafic).
+// 14:00 UTC (15 h Cameroun) : éteint, mais se rallume tout seul si une requête
+//                             arrive (paiement, webhook pawaPay), puis se rendort.
 // Secret FLY_API_TOKEN absent = ne fait RIEN (inactif tant qu'il n'est pas posé).
 const API = 'https://api.machines.dev/v1';
 const OFF_CRON = '0 14 * * *'; // doit correspondre au cron d'extinction déclaré dans Cloudflare
@@ -50,7 +51,8 @@ async function run(env, action) {
   const machines = await fly(env, 'GET', '/machines');
   for (const m of machines) {
     if (action === 'off') {
-      await setAuto(env, m, false, 'stop');
+      // Réveil automatique gardé la nuit : un paiement ne doit jamais échouer faute de machine.
+      await setAuto(env, m, true, 'stop');
       await fly(env, 'POST', `/machines/${m.id}/stop`).catch(e => console.log(`[fly-night] stop ${m.id}: ${e.message}`));
     } else {
       await setAuto(env, m, true, 'stop');

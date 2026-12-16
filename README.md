@@ -348,7 +348,7 @@ depuis GitHub (onglet **Actions**, bouton *Run workflow*) :
   son redémarrage sur trafic entrant.
 
 **Plage d'allumage automatique** : faite par le Worker Cloudflare `fly-night-worker`
-(allumé 9 h – 15 h heure du Cameroun, éteint le reste du temps ; crons `0 8 * * *` et `0 14 * * *` UTC, cf.
+(allumé 9 h – 15 h heure du Cameroun, éteint le reste du temps mais rallumé par toute requête entrante ; crons `0 8 * * *` et `0 14 * * *` UTC, cf.
 `ops/fly-night-worker/README.md`). Les deux workflows ci-dessus sont manuels seulement.
 
 Prérequis : secret de dépôt `FLY_API_TOKEN` (`fly tokens create deploy -a mobilwallet-backend`).
