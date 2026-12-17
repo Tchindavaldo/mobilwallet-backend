@@ -26,12 +26,7 @@ log = logging.getLogger("ai_browser2")
 
 _pp = settings.pawapay
 
-# Réseau canonique MobileWallet -> code provider pawaPay (Cameroun).
-PROVIDERS = {
-    "MTN": "MTN_MOMO_CMR",
-    "Orangemoney": "ORANGE_CMR",
-    "ORANGEMONEY": "ORANGE_CMR",
-}
+from aggregators.pawapay import countries
 
 STATUS_MAP = {
     "ACCEPTED": "pending",
@@ -96,13 +91,14 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
-def msisdn(phone: str) -> str:
-    """Numéro camerounais au format MSISDN (237XXXXXXXXX, chiffres seuls)."""
+def msisdn(phone: str, network: str = "MTN") -> str:
+    """Numéro au format MSISDN (indicatif du pays du réseau + numéro, chiffres seuls)."""
+    prefix = countries.info(network)[1]
     digits = "".join(c for c in (phone or "") if c.isdigit())
-    if digits.startswith("00237"):
+    if digits.startswith("00" + prefix):
         digits = digits[2:]
-    if not digits.startswith("237"):
-        digits = "237" + digits
+    if not digits.startswith(prefix):
+        digits = prefix + digits
     return digits
 
 
@@ -174,9 +170,9 @@ async def initiate_deposit(deposit_id: str, amount: int, phone: str, network: st
     body = {
         "depositId": deposit_id,
         "amount": str(int(amount)),
-        "currency": _pp.currency,
+        "currency": countries.info(network)[2],
         "payer": {"type": "MMO", "accountDetails": {
-            "phoneNumber": msisdn(phone), "provider": PROVIDERS[network]}},
+            "phoneNumber": msisdn(phone, network), "provider": countries.provider_of(network)}},
         "customerMessage": customer_message(label),
     }
     if client_ref:
@@ -194,9 +190,9 @@ def payout_body(payout_id: str, amount: int, phone: str, network: str,
     body = {
         "payoutId": payout_id,
         "amount": str(int(amount)),
-        "currency": _pp.currency,
+        "currency": countries.info(network)[2],
         "recipient": {"type": "MMO", "accountDetails": {
-            "phoneNumber": msisdn(phone), "provider": PROVIDERS[network]}},
+            "phoneNumber": msisdn(phone, network), "provider": countries.provider_of(network)}},
         "customerMessage": customer_message(label),
     }
     if client_ref:
@@ -234,21 +230,21 @@ async def fetch_status(kind: str, provider_id: str) -> dict | None:
 
 
 async def fetch_balances() -> list | None:
-    """GET /v2/wallet-balances?country=... -> [{country, balance, currency, provider}]."""
-    body = await _get("/v2/wallet-balances", {"country": _pp.country})
+    """GET /v2/wallet-balances (tous pays) -> [{country, balance, currency, provider}]."""
+    body = await _get("/v2/wallet-balances")
     return None if body is None else body.get("balances", [])
 
 
 async def fetch_active_conf() -> dict | None:
-    """GET /v2/active-conf?country=... : configuration du compte marchand
+    """GET /v2/active-conf (tous pays) : configuration du compte marchand
     (opérateurs actifs, montants min/max par opération). Réponse brute pawaPay."""
-    return await _get("/v2/active-conf", {"country": _pp.country})
+    return await _get("/v2/active-conf")
 
 
 async def fetch_availability(operation: str | None = None) -> list | None:
-    """GET /v2/availability?country=... : état temps réel de chaque opérateur
+    """GET /v2/availability (tous pays) : état temps réel de chaque opérateur
     (OPERATIONAL / DELAYED / CLOSED) par type d'opération. Réponse brute pawaPay."""
-    params = {"country": _pp.country}
+    params = {}
     if operation:
         params["operationType"] = operation
     return await _get("/v2/availability", params)

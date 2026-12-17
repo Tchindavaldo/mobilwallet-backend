@@ -1,8 +1,10 @@
-// Worker Cloudflare : arrêt nocturne de la machine Fly MobileWallet.
-// 23:00 UTC (minuit Cameroun) : éteint (plus de redémarrage sur trafic).
-// 03:00 UTC (4 h Cameroun)    : rallume en permanent.
+// Worker Cloudflare : plage d'allumage de la machine Fly MobileWallet.
+// 08:00 UTC (9 h Cameroun)  : rallume en PERMANENT (pas d'arrêt même inactive).
+// 14:00 UTC (15 h Cameroun) : éteint, mais redémarre sur trafic entrant et se
+//                             rééteint quand elle n'est plus utilisée (jusqu'à 08:00).
 // Secret FLY_API_TOKEN absent = ne fait RIEN (inactif tant qu'il n'est pas posé).
 const API = 'https://api.machines.dev/v1';
+const OFF_CRON = '0 14 * * *'; // doit correspondre au cron d'extinction déclaré dans Cloudflare
 
 async function fly(env, method, path, body) {
   const res = await fetch(`${API}/apps/${env.FLY_APP}${path}`, {
@@ -31,10 +33,10 @@ async function startWithRetry(env, id) {
     await sleep(5_000);
     try {
       await fly(env, 'POST', `/machines/${id}/start`);
-      console.log(`[fly-night] start ${id} ✓ (essai ${attempt})`);
+      console.log(`[fly-night] start ${id} ok (essai ${attempt})`);
       return;
     } catch (e) {
-      console.log(`[fly-night] start ${id} essai ${attempt} ❌ ${e.message}`);
+      console.log(`[fly-night] start ${id} essai ${attempt} echec ${e.message}`);
       if (Date.now() >= deadline) return;
     }
   }
@@ -48,18 +50,20 @@ async function run(env, action) {
   const machines = await fly(env, 'GET', '/machines');
   for (const m of machines) {
     if (action === 'off') {
-      await setAuto(env, m, false, 'stop');
+      // Hors plage : arrêt, redémarrage sur trafic, arrêt auto quand inutilisée.
+      await setAuto(env, m, true, 'stop');
       await fly(env, 'POST', `/machines/${m.id}/stop`).catch(e => console.log(`[fly-night] stop ${m.id}: ${e.message}`));
     } else {
+      // Dans la plage : allumage permanent.
       await setAuto(env, m, true, 'off');
       await startWithRetry(env, m.id);
     }
-    console.log(`[fly-night] ${action} ✓ ${m.id}`);
+    console.log(`[fly-night] ${action} ok ${m.id}`);
   }
 }
 
 export default {
   async scheduled(event, env) {
-    await run(env, event.cron === '0 23 * * *' ? 'off' : 'on');
+    await run(env, event.cron === OFF_CRON ? 'off' : 'on');
   },
 };

@@ -6,13 +6,11 @@ import logging
 
 from fastapi import HTTPException
 
-from . import client
+from . import client, countries
 from .payout_flow import friendly_msg
 
 log = logging.getLogger("ai_browser2")
 
-# Code provider pawaPay -> réseau canonique MobileWallet.
-_NETWORKS = {"MTN_MOMO_CMR": "MTN", "ORANGE_CMR": "Orangemoney"}
 _KINDS = {"payin": "deposits", "payout": "payouts"}
 
 # Doc pawaPay : page abandonnée -> dépôt NOT_FOUND, à considérer FAILED après 15 min.
@@ -20,7 +18,7 @@ PAGE_EXPIRY_S = 15 * 60
 
 
 def network_of(provider_code: str) -> str:
-    return _NETWORKS.get(provider_code or "", provider_code or "")
+    return countries.canonical(provider_code)
 
 
 async def predict_network(phone: str) -> dict:

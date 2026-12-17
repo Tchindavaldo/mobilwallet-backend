@@ -10,7 +10,7 @@ paiement peut passer malgré un incident affiché ; seul /v2/availability fait f
 
 import time
 
-from aggregators.pawapay import account_conf, client
+from aggregators.pawapay import account_conf, client, countries
 from aggregators.pawapay.operations import network_of
 
 _TTL = 60.0
@@ -18,7 +18,6 @@ _cache: dict = {"at": 0.0, "data": None}
 
 # Opération MobileWallet -> operationType pawaPay.
 _OPS = {"deposit": "DEPOSIT", "payout": "PAYOUT", "refund": "REFUND"}
-_CONF_NET = {"MTN_MOMO_CMR": "mtn", "ORANGE_CMR": "orange"}
 
 
 def _op_statuses(entry: dict) -> dict:
@@ -52,7 +51,7 @@ async def get_availability() -> list | None:
             code = p.get("provider", "")
             st = _op_statuses(p)
             if enabled is not None:
-                mine = enabled.get(_CONF_NET.get(code, ""), set())
+                mine = enabled.get(countries.net_key(code), set())
                 st = {pp: ("NOT_ENABLED" if pp not in mine else st.get(pp))
                       for pp in _OPS.values() if pp not in mine or st.get(pp)}
             out.append({

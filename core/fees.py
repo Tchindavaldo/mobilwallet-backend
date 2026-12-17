@@ -53,8 +53,14 @@ def fee_payer(agg_config: dict | None) -> str:
 
 
 def fee_network(network: str | None) -> str:
-    """Réseau normalisé pour aggregator_fee_rates : 'mtn' | 'orange' | ''."""
+    """Réseau normalisé pour aggregator_fee_rates : 'mtn' | 'orange' pour les
+    réseaux historiques, le code opérateur complet en minuscules (ex. 'airtel_gab')
+    quand l'agrégateur en fournit un, '' sinon."""
     n = (network or "").lower()
+    if n in ("mtn_momo_cmr", "orange_cmr"):
+        return "mtn" if n.startswith("mtn") else "orange"
+    if "_" in n:
+        return n
     if n.startswith("orange"):
         return "orange"
     if n.startswith("mtn"):
