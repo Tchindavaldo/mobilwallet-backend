@@ -165,11 +165,13 @@ ai_browser2/
 │       │                         pawapay_statement_transactions ; synchro auto (PAWAPAY_STATEMENT_SYNC day|week|month, recouvrement 2 j).
 │       ├── background.py         Tâches de fond pawaPay (synchro des relevés), lancées par core/background_jobs.
 │       ├── status_page.py        status.pawapay.io (API publique, cache 60 s) : état brut pour /availability/status-page, INFORMATIF (ne bloque aucun paiement).
+│       ├── countries.py          Opérateurs pris en charge par pays (XAF, XOF) : code pawaPay, indicatif, devise,
+│       │                         réseau canonique (MTN/Orangemoney au Cameroun, code pawaPay ailleurs), clé BD.
 │       ├── account_conf.py       GET /v2/active-conf (cache 10 min) : opérations activées sur le compte, min/max, code USSD de secours.
 │       ├── status_check.py       check_deposit_status : 1 appel GET /v2/deposits/{id} à la demande.
 │       ├── client.py             HTTP pawaPay : initiate_deposit/payout, fetch_status, soldes,
-│       │                         mapping statuts (COMPLETED/FAILED/… -> interne), MSISDN 237…,
-│       │                         providers MTN_MOMO_CMR / ORANGE_CMR, poll_until_final (sans
+│       │                         mapping statuts (COMPLETED/FAILED/… -> interne), MSISDN avec l'indicatif
+│       │                         du pays, provider et devise selon countries.py, poll_until_final (sans
 │       │                         timeout, écoute le webhook via son VerdictRegistry) ; wait_webhook (payouts :
 │       │                         webhook seul, aucun polling).
 │       ├── aggregator.py         PawapayAggregator (direct_api=True) : pay_direct -> ussd_sent +
@@ -218,7 +220,8 @@ ai_browser2/
 │                                       frais pawaPay et frais opérateur en colonnes.
 │       ├── 031_ledger_zero_credit.sql  app_ledger.amount >= 0 : payin absorbé par les frais visible (crédit 0).
 │       ├── 032_balance_by_network.sql  app_ledger.balance_network + vue app_balance_by_network (solde par opérateur).
-│       └── 033_reserve_payout_by_network.sql  Fonction : payout débité d'un solde opérateur (même réseau / interréseau).
+│       ├── 033_reserve_payout_by_network.sql  Fonction : payout débité d'un solde opérateur (même réseau / interréseau).
+│       └── 034_pawapay_multi_pays.sql  Frais pawaPay des opérateurs hors Cameroun (XAF, XOF), réseau libre.
 │
 ├── docs/openapi.json             Swagger versionné (régénérer via scripts/dump_openapi.py).
 ├── fly.toml                      Déploiement Fly.io : machine toujours allumée (auto_stop off).

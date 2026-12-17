@@ -32,7 +32,7 @@ async def real_balances() -> dict:
     return {
         "digikuntz": float(glob["balance"]) if glob and glob.get("balance") is not None else None,
         "pawapay": (sum(float(b.get("balance") or 0) for b in pp
-                        if (b.get("currency") or "XAF") == "XAF") if pp is not None else None),
+                        if (b.get("currency") or "XAF") in ("XAF", "XOF")) if pp is not None else None),
     }
 
 

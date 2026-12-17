@@ -16,7 +16,7 @@ import time
 from core import registry
 from core.base import Aggregator, CurlTemplate, PaymentRequest, PaymentResult
 
-from . import client, operations
+from . import client, countries, operations
 
 log = logging.getLogger("ai_browser2")
 
@@ -41,10 +41,22 @@ def friendly_msg(status: str, failure: dict | None = None, network: str | None =
 class PawapayAggregator(Aggregator):
     name = "pawapay"
     direct_api = True
-    supported_networks = ["MTN", "Orangemoney"]
+    supported_networks = countries.supported()
+
+    def normalize_network(self, network: str) -> str | None:
+        """Code pawaPay exact (ex. AIRTEL_GAB), sinon MTN / Orange du Cameroun."""
+        code = countries.provider_of(network)
+        if code:
+            return countries.canonical(code)
+        n = (network or "").strip().lower()
+        if n.startswith("orange"):
+            return "Orangemoney"
+        if n.startswith("mtn"):
+            return "MTN"
+        return None
 
     def network_label(self, network: str) -> str:
-        return "Orange Money" if network == "Orangemoney" else "MTN Mobile Money"
+        return countries.info(network)[3]
 
     async def pay_direct(self, req: PaymentRequest, tx_id: int | None = None) -> PaymentResult:
         """Initie le dépôt pawaPay. Retour : ussd_sent (+ poll_after_close) ou verdict

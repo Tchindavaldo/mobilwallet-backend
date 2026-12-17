@@ -6,11 +6,10 @@ aggregators/pawapay/availability.py et operations.ussd_code.
 
 import time
 
-from aggregators.pawapay import client
+from aggregators.pawapay import client, countries
 
 _TTL_S = 600
 _cache: dict = {"at": 0.0, "conf": None}
-_NETWORK = {"MTN_MOMO_CMR": "mtn", "ORANGE_CMR": "orange"}
 
 
 async def _conf() -> dict | None:
@@ -29,10 +28,13 @@ async def _operations() -> dict | None:
     out: dict = {}
     for country in conf.get("countries") or []:
         for prov in country.get("providers") or []:
-            net = _NETWORK.get(prov.get("provider"))
-            if not net:
+            code = prov.get("provider")
+            if code not in countries.PROVIDERS:
                 continue
+            net = countries.net_key(code)
             for cur in prov.get("currencies") or []:
+                if cur.get("currency") not in countries.CURRENCIES:
+                    continue
                 for op, cfg in (cur.get("operationTypes") or {}).items():
                     if cfg:  # NAME_LOOKUP: {} = non configuré
                         out.setdefault(net, {})[op] = cfg

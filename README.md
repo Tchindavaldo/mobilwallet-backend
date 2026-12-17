@@ -168,7 +168,7 @@ FastAPI génère automatiquement la doc OpenAPI :
 {
   "amount": 25,                 // XAF
   "phone": "696080087",
-  "network": "Orangemoney",     // ou "MTN"
+  "network": "Orangemoney",     // ou "MTN" ; pawaPay hors Cameroun : code opérateur (ex. "AIRTEL_GAB", "ORANGE_CIV")
   "email": "client@example.com",
   "aggregator": "digikuntz",
   "mode": "auto",               // "auto" | "browser" | "replay" | "direct"
@@ -199,6 +199,9 @@ supporté (renvoie la liste exacte attendue) · `409` replay sans template · `5
 {"aggregators":[{"name":"digikuntz","supported_networks":["Orangemoney","MTN"]}]}
 ```
 
+pawaPay accepte aussi les opérateurs de la zone franc CFA (Gabon, Congo en XAF ; Bénin,
+Côte d'Ivoire, Sénégal en XOF) par leur code pawaPay, `phone` sans ou avec l'indicatif du pays
+(liste dans `aggregators/pawapay/countries.py`). Les virements (payout) restent MTN / Orange Cameroun.
 Un `network` invalide renvoie `422` avec la liste exacte ; les variantes tolérées
 (`orange` → `Orangemoney`) sont normalisées automatiquement.
 
