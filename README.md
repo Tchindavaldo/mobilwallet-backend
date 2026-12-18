@@ -199,9 +199,12 @@ supporté (renvoie la liste exacte attendue) · `409` replay sans template · `5
 {"aggregators":[{"name":"digikuntz","supported_networks":["Orangemoney","MTN"]}]}
 ```
 
-pawaPay accepte aussi les opérateurs de la zone franc CFA (Gabon, Congo en XAF ; Bénin,
-Côte d'Ivoire, Sénégal en XOF) par leur code pawaPay, `phone` sans ou avec l'indicatif du pays
-(liste dans `aggregators/pawapay/countries.py`). Les virements (payout) restent MTN / Orange Cameroun.
+pawaPay accepte aussi les opérateurs hors Cameroun par leur code pawaPay (dépôts et payouts,
+`account_bank_code` / `source_network` = code exact, ex. `AIRTEL_GAB`), `phone` sans ou avec
+l'indicatif du pays (liste dans `aggregators/pawapay/countries.py`). Zone franc CFA (Gabon, Congo,
+Bénin, Côte d'Ivoire, Sénégal) sans conversion ; RDC (USD), Kenya, Mozambique, Rwanda, Sierra Leone,
+Ouganda, Zambie : `amount` reste en XAF et est converti au taux du jour + marge de 3 %
+(`GET/PUT /admin/pawapay/fx` pour voir les taux, changer la marge ou forcer un taux).
 Un `network` invalide renvoie `422` avec la liste exacte ; les variantes tolérées
 (`orange` → `Orangemoney`) sont normalisées automatiquement.
 

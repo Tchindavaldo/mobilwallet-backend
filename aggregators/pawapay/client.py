@@ -26,7 +26,7 @@ log = logging.getLogger("ai_browser2")
 
 _pp = settings.pawapay
 
-from aggregators.pawapay import countries
+from aggregators.pawapay import countries, fx
 
 STATUS_MAP = {
     "ACCEPTED": "pending",
@@ -93,12 +93,17 @@ def new_id() -> str:
 
 def msisdn(phone: str, network: str = "MTN") -> str:
     """Numéro au format MSISDN (indicatif du pays du réseau + numéro, chiffres seuls)."""
-    prefix = countries.info(network)[1]
+    country, prefix = countries.info(network)[:2]
     digits = "".join(c for c in (phone or "") if c.isdigit())
     if digits.startswith("00" + prefix):
         digits = digits[2:]
     if not digits.startswith(prefix):
         digits = prefix + digits
+    # Le 0 de tête fait partie du numéro en Côte d'Ivoire et au Bénin ; ailleurs
+    # c'est le préfixe national, absent du format international.
+    rest = digits[len(prefix):]
+    if rest.startswith("0") and country not in countries.KEEP_ZERO:
+        digits = prefix + rest.lstrip("0")
     return digits
 
 
@@ -167,10 +172,11 @@ async def _get(path: str, params: dict | None = None) -> dict | None:
 async def initiate_deposit(deposit_id: str, amount: int, phone: str, network: str,
                            label: str, client_ref: str = "") -> dict:
     """POST /v2/deposits (payin). Retourne {raw, internal, failure, body, response}."""
+    cur = countries.info(network)[2]
     body = {
         "depositId": deposit_id,
-        "amount": str(int(amount)),
-        "currency": countries.info(network)[2],
+        "amount": await _local(amount, cur, "deposit"),
+        "currency": cur,
         "payer": {"type": "MMO", "accountDetails": {
             "phoneNumber": msisdn(phone, network), "provider": countries.provider_of(network)}},
         "customerMessage": customer_message(label),
@@ -184,13 +190,23 @@ async def initiate_deposit(deposit_id: str, amount: int, phone: str, network: st
             "body": body, "response": resp}
 
 
-def payout_body(payout_id: str, amount: int, phone: str, network: str,
-                label: str, client_ref: str = "") -> dict:
-    """Corps d'un payout pawaPay (unitaire ou élément d'un bulk)."""
+async def _local(amount: int, cur: str, operation: str) -> str:
+    """Montant XAF -> devise du wallet (fx.py) ; erreur propre si pas de taux."""
+    try:
+        return await fx.to_local(amount, cur, operation)
+    except fx.FxUnavailable:
+        log.warning("pawapay: pas de taux de change pour %s", cur)
+        raise PawapayUpstreamError(NETWORK_UNAVAILABLE)
+
+
+async def payout_body(payout_id: str, amount: int, phone: str, network: str,
+                      label: str, client_ref: str = "") -> dict:
+    """Corps d'un payout pawaPay (unitaire ou élément d'un bulk). `amount` en XAF."""
+    cur = countries.info(network)[2]
     body = {
         "payoutId": payout_id,
-        "amount": str(int(amount)),
-        "currency": countries.info(network)[2],
+        "amount": await _local(amount, cur, "payout"),
+        "currency": cur,
         "recipient": {"type": "MMO", "accountDetails": {
             "phoneNumber": msisdn(phone, network), "provider": countries.provider_of(network)}},
         "customerMessage": customer_message(label),
@@ -203,7 +219,7 @@ def payout_body(payout_id: str, amount: int, phone: str, network: str,
 async def initiate_payout(payout_id: str, amount: int, phone: str, network: str,
                           label: str, client_ref: str = "") -> dict:
     """POST /v2/payouts. Retourne {raw, internal, failure, body, response}."""
-    body = payout_body(payout_id, amount, phone, network, label, client_ref)
+    body = await payout_body(payout_id, amount, phone, network, label, client_ref)
     resp = await _post("/v2/payouts", body)
     raw = resp.get("status", "")
     failure = resp.get("failureReason")

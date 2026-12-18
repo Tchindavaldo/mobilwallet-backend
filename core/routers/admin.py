@@ -13,7 +13,7 @@ from core.auth import require_admin
 from core.db import db
 from core.fees import FEE_PAYERS, fee_network
 from core.schemas.admin import (
-    AdminPayoutRequest, AdminPayRequest, AggregatorConfigUpdate, AppCommissionUpdate,
+    AdminPayoutRequest, AdminPayRequest, FxSettingsUpdate, AggregatorConfigUpdate, AppCommissionUpdate,
     ApiKeyCreate, ApiKeyCreated, AppCreate, DeveloperCreate, PlatformCredit,
 )
 from core.schemas.payments import PayResponse
@@ -306,13 +306,33 @@ async def admin_pawapay_config():
     return conf
 
 
+@router.get("/pawapay/fx", summary="Change pawaPay : taux appliqués et marge")
+async def admin_pawapay_fx():
+    """Taux (XAF pour 1 unité) des devises hors zone franc CFA, marge, forçages."""
+    from aggregators.pawapay import fx
+    return await fx.snapshot()
+
+
+@router.put("/pawapay/fx", summary="Change pawaPay : régler la marge ou forcer un taux")
+async def admin_pawapay_fx_update(body: FxSettingsUpdate):
+    """Marge et taux forcés, stockés dans app_settings (effet immédiat)."""
+    import json
+    from aggregators.pawapay import fx
+    if body.margin is not None:
+        await db.set_setting("pawapay_fx_margin", str(body.margin))
+    if body.override is not None:
+        clean = {k.upper(): v for k, v in body.override.items() if v and v > 0}
+        await db.set_setting("pawapay_fx_override", json.dumps(clean))
+    return await fx.snapshot()
+
+
 # TEMPORAIRE (diagnostic activation payout) : appels BRUTS à pawaPay, sans garde
 # ni écriture en compta. Retourne le statut HTTP et le corps exacts. À retirer.
 @router.post("/pawapay/raw-payout", summary="TEMP : POST /v2/payouts brut (diagnostic)")
 async def admin_pawapay_raw_payout(amount: int, phone: str, network: str):
     import httpx
     from aggregators.pawapay import client
-    body = client.payout_body(client.new_id(), amount, phone, network, "Test payout")
+    body = await client.payout_body(client.new_id(), amount, phone, network, "Test payout")
     async with httpx.AsyncClient(timeout=30) as http:
         r = await http.post(f"{client._pp.base.rstrip('/')}/v2/payouts",
                             json=body, headers=client._headers())
