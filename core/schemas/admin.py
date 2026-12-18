@@ -126,3 +126,12 @@ class AggregatorConfigUpdate(BaseModel):
         examples=[0.05],
     )
     active: bool | None = Field(None, description="Activer / désactiver l'agrégateur.")
+
+
+class FxSettingsUpdate(BaseModel):
+    """Réglage du change (pays hors zone franc CFA)."""
+    margin: float | None = Field(None, ge=0, le=0.5,
+                                 description="Marge de sécurité (ex. 0.03 = 3 %).")
+    override: dict[str, float] | None = Field(
+        None, description="Taux forcés : XAF pour 1 unité, ex. {\"USD\": 610}. "
+                          "{} retire tous les forçages (retour au taux automatique).")

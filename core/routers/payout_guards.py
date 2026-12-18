@@ -14,6 +14,14 @@ from core.schemas.payout import PayoutRequest
 # quelles). Différent du payin (qui tolère 'orange' -> 'Orangemoney').
 _PAYOUT_BANK_CODES = ("ORANGEMONEY", "MTN")
 
+
+def _payout_codes(aggregator: str) -> tuple[str, ...]:
+    """Codes stricts acceptés pour cet agrégateur : ORANGEMONEY | MTN, plus les
+    codes opérateur complets qu'il déclare (ex. 'AIRTEL_GAB'), en MAJUSCULES."""
+    cls = registry.get(aggregator)
+    extra = [n.upper() for n in (getattr(cls, "supported_networks", None) or []) if "_" in n]
+    return _PAYOUT_BANK_CODES + tuple(extra)
+
 # Agrégateurs supportant le payout -> module exposant initiate_payout /
 # poll_payout_status / friendly_msg / PayoutUpstreamError (même interface).
 _PAYOUT_FLOWS = {
@@ -38,14 +46,15 @@ def _validate_payout_aggregator_and_network(req: PayoutRequest) -> None:
             {"error": "payout_unsupported",
              "message": f"L'agrégateur '{req.aggregator}' ne supporte pas les payouts."},
         )
-    if req.account_bank_code not in _PAYOUT_BANK_CODES:
+    codes = _payout_codes(req.aggregator)
+    if req.account_bank_code not in codes:
         raise HTTPException(
             422,
             {"error": "invalid_network",
              "message": f"account_bank_code doit être exactement l'un de "
-                        f"{list(_PAYOUT_BANK_CODES)} (reçu : '{req.account_bank_code}').",
+                        f"{list(codes)} (reçu : '{req.account_bank_code}').",
              "aggregator": req.aggregator,
-             "supported_account_bank_codes": list(_PAYOUT_BANK_CODES)},
+             "supported_account_bank_codes": list(codes)},
         )
 
 
@@ -53,12 +62,14 @@ async def _require_source_network(req: PayoutRequest, app_id: int) -> None:
     """Exige le solde opérateur à débiter (`source_network`, même liste stricte
     que account_bank_code). Absent ou invalide : 422 SANS solde (le solde n'est
     renvoyé que sur solde insuffisant), rien n'est débité."""
-    if req.source_network in _PAYOUT_BANK_CODES:
+    codes = _payout_codes(req.aggregator)
+    if req.source_network in codes:
         return
     if req.source_network:
         error = "source_network_invalid"
         message = (f"source_network invalide : '{req.source_network}'. Valeurs acceptées, "
-                   "exactement en MAJUSCULES : 'MTN' ou 'ORANGEMONEY'.")
+                   "exactement en MAJUSCULES : 'MTN', 'ORANGEMONEY' ou un code opérateur "
+                   "complet (ex. 'AIRTEL_GAB').")
     else:
         error = "source_network_required"
         message = ("Choisissez le solde opérateur à débiter : source_network = 'MTN' ou "
@@ -68,7 +79,7 @@ async def _require_source_network(req: PayoutRequest, app_id: int) -> None:
         {"error": error,
          "message": message,
          "aggregator": req.aggregator,
-         "supported_source_networks": list(_PAYOUT_BANK_CODES)},
+         "supported_source_networks": list(codes)},
     )
 
 

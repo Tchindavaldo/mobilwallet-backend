@@ -27,12 +27,12 @@ async def real_balances() -> dict:
     """{agrégateur: solde réel (float) | None si injoignable}."""
     from aggregators.digikuntz import status_poll
     from aggregators.pawapay import client as pawapay
+    from aggregators.pawapay import fx as pawapay_fx
     glob = await status_poll.fetch_global_balance()
     pp = await pawapay.fetch_balances()
     return {
         "digikuntz": float(glob["balance"]) if glob and glob.get("balance") is not None else None,
-        "pawapay": (sum(float(b.get("balance") or 0) for b in pp
-                        if (b.get("currency") or "XAF") in ("XAF", "XOF")) if pp is not None else None),
+        "pawapay": await pawapay_fx.balances_xaf(pp) if pp is not None else None,
     }
 
 

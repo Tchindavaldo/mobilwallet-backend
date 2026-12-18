@@ -52,8 +52,8 @@ async def cancel_payout(provider_id: str) -> dict:
 async def initiate_payouts_bulk(reqs: list) -> list[dict]:
     """POST /v2/payouts/bulk pour des PayoutRequest. Retourne, dans l'ordre,
     le même format que payout_flow.initiate_payout. Lève client.PawapayUpstreamError."""
-    bodies = [client.payout_body(client.new_id(), r.amount, r.account_number,
-                                 r.account_bank_code, r.narration or r.receiver_name)
+    bodies = [await client.payout_body(client.new_id(), r.amount, r.account_number,
+                                       r.account_bank_code, r.narration or r.receiver_name)
               for r in reqs]
     res = await client.initiate_payouts_bulk(bodies)
     out = []

@@ -165,8 +165,10 @@ ai_browser2/
 │       │                         pawapay_statement_transactions ; synchro auto (PAWAPAY_STATEMENT_SYNC day|week|month, recouvrement 2 j).
 │       ├── background.py         Tâches de fond pawaPay (synchro des relevés), lancées par core/background_jobs.
 │       ├── status_page.py        status.pawapay.io (API publique, cache 60 s) : état brut pour /availability/status-page, INFORMATIF (ne bloque aucun paiement).
-│       ├── countries.py          Opérateurs pris en charge par pays (XAF, XOF) : code pawaPay, indicatif, devise,
-│       │                         réseau canonique (MTN/Orangemoney au Cameroun, code pawaPay ailleurs), clé BD.
+│       ├── countries.py          Opérateurs pris en charge par pays et devise : code pawaPay, indicatif, devise,
+│       │                         réseau canonique (MTN/Orangemoney au Cameroun, code pawaPay ailleurs), clé BD, wallets.
+│       ├── fx.py                 Change XAF -> devise locale hors zone CFA (open.er-api.com, relu toutes les 6 h,
+│       │                         marge 3 % par défaut ; marge et taux forcés dans app_settings, /admin/pawapay/fx).
 │       ├── account_conf.py       GET /v2/active-conf (cache 10 min) : opérations activées sur le compte, min/max, code USSD de secours.
 │       ├── status_check.py       check_deposit_status : 1 appel GET /v2/deposits/{id} à la demande.
 │       ├── client.py             HTTP pawaPay : initiate_deposit/payout, fetch_status, soldes,
@@ -221,7 +223,8 @@ ai_browser2/
 │       ├── 031_ledger_zero_credit.sql  app_ledger.amount >= 0 : payin absorbé par les frais visible (crédit 0).
 │       ├── 032_balance_by_network.sql  app_ledger.balance_network + vue app_balance_by_network (solde par opérateur).
 │       ├── 033_reserve_payout_by_network.sql  Fonction : payout débité d'un solde opérateur (même réseau / interréseau).
-│       └── 034_pawapay_multi_pays.sql  Frais pawaPay des opérateurs hors Cameroun (XAF, XOF), réseau libre.
+│       ├── 034_pawapay_multi_pays.sql  Frais pawaPay des opérateurs hors Cameroun (XAF, XOF), réseau libre.
+│       └── 035_pawapay_autres_devises.sql  Frais pawaPay RDC (USD), Kenya, Mozambique, Rwanda, Sierra Leone, Ouganda, Zambie.
 │
 ├── docs/openapi.json             Swagger versionné (régénérer via scripts/dump_openapi.py).
 ├── fly.toml                      Déploiement Fly.io : machine toujours allumée (auto_stop off).
@@ -424,3 +427,11 @@ Refus `insufficient_balance` : `balance` (solde opérateur source), `fee`,
 ## ops/fly-night-worker
 
 Worker Cloudflare (`worker.js`) : arrêt de la machine Fly à 23:00 UTC, rallumage permanent à 03:00 UTC. Secret `FLY_API_TOKEN` posé ; les workflows GitHub `fly-on` / `fly-off` ne gardent que le lancement manuel. Voir `ops/fly-night-worker/README.md`.
+
+
+## Change (pawaPay hors zone franc CFA)
+
+La compta reste en XAF. Seul le montant envoyé à pawaPay est converti (`aggregators/pawapay/fx.py`) :
+dépôt = XAF x taux x (1 + marge), arrondi au-dessus ; retrait = XAF x taux / (1 + marge), arrondi en
+dessous. XOF = XAF. Soldes pawaPay convertis en XAF (sans marge) pour la réconciliation. Relevés
+synchronisés pour chaque wallet (pays, devise) de `countries.wallets()`.

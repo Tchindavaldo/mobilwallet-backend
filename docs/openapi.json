@@ -2760,6 +2760,86 @@
         ]
       }
     },
+    "/admin/pawapay/fx": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Change pawaPay : taux appliqués et marge",
+        "description": "Taux (XAF pour 1 unité) des devises hors zone franc CFA, marge, forçages.",
+        "operationId": "admin_pawapay_fx_admin_pawapay_fx_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "X-Admin-Key invalide ou manquant."
+          },
+          "503": {
+            "description": "Supabase non configuré."
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Change pawaPay : régler la marge ou forcer un taux",
+        "description": "Marge et taux forcés, stockés dans app_settings (effet immédiat).",
+        "operationId": "admin_pawapay_fx_update_admin_pawapay_fx_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FxSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "X-Admin-Key invalide ou manquant."
+          },
+          "503": {
+            "description": "Supabase non configuré."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "AdminKey": []
+          }
+        ]
+      }
+    },
     "/admin/pawapay/raw-payout": {
       "post": {
         "tags": [
@@ -3666,6 +3746,42 @@
         ],
         "title": "DeveloperCreate"
       },
+      "FxSettingsUpdate": {
+        "properties": {
+          "margin": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 0.5,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margin",
+            "description": "Marge de sécurité (ex. 0.03 = 3 %)."
+          },
+          "override": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Override",
+            "description": "Taux forcés : XAF pour 1 unité, ex. {\"USD\": 610}. {} retire tous les forçages (retour au taux automatique)."
+          }
+        },
+        "type": "object",
+        "title": "FxSettingsUpdate",
+        "description": "Réglage du change (pays hors zone franc CFA)."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -4239,9 +4355,9 @@
           "phone": {
             "type": "string",
             "title": "Phone",
-            "description": "Numéro dans n'importe quel format.",
+            "description": "Numéro AVEC indicatif pays (espaces, +, 00 tolérés). Sans indicatif : 422 country_code_required.",
             "examples": [
-              "696 08 00 87"
+              "237 696 08 00 87"
             ]
           },
           "aggregator": {

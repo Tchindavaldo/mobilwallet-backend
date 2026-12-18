@@ -23,7 +23,7 @@ import httpx
 from core.config import settings
 from core.db import db
 
-from . import client
+from . import client, countries
 
 log = logging.getLogger("ai_browser2")
 
@@ -39,9 +39,9 @@ def _iso(d: datetime) -> str:
     return d.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
-async def _generate(start: datetime, end: datetime) -> dict:
-    """Demande un relevé et attend son CSV. {statement_id, status, csv|error}."""
-    body = {"wallet": {"country": _pp.country, "currency": _pp.currency},
+async def _generate(start: datetime, end: datetime, country: str, currency: str) -> dict:
+    """Demande le relevé d'un wallet et attend son CSV. {statement_id, status, csv|error}."""
+    body = {"wallet": {"country": country, "currency": currency},
             "callbackUrl": f"{settings.public_base_url.rstrip('/')}/webhook/pawapay/statement",
             "startDate": _iso(start), "endDate": _iso(end)}
     init = await client._post("/v2/statements", body)
@@ -64,7 +64,7 @@ async def _generate(start: datetime, end: datetime) -> dict:
     return {"statement_id": sid, "status": "FAILED", "error": "timeout génération"}
 
 
-def _parse(text: str, statement_id: str) -> list[dict]:
+def _parse(text: str, statement_id: str, country: str, currency: str) -> list[dict]:
     """Regroupe les lignes CSV par Transaction ID : la ligne principale donne
     l'opération et le montant ; '... pawaPay fees' et '... pass through fees'
     vont dans pawapay_fee / operator_fee. Solde = celui de la dernière ligne."""
@@ -81,7 +81,7 @@ def _parse(text: str, statement_id: str) -> list[dict]:
             "operation": "", "amount": 0.0, "pawapay_fee": 0.0, "operator_fee": 0.0,
             "msisdn": r.get("MSISDN") or None, "mno": r.get("MNO") or None,
             "reason": r.get("Reason") or None, "metadata": r.get("Metadata") or None,
-            "country": _pp.country, "currency": _pp.currency, "statement_id": statement_id,
+            "country": country, "currency": currency, "statement_id": statement_id,
         })
         low = kind.lower()
         if low.endswith("pawapay fees"):
@@ -115,19 +115,28 @@ async def sync(start: datetime, end: datetime) -> dict:
     cur = start
     while cur < end:
         stop = min(cur + _MAX_SPAN, end)
-        try:
-            res = await _generate(cur, stop)
-            rows = _parse(res["csv"], res["statement_id"]) if res.get("csv") else []
-            new = await _store(rows)
-        except Exception as e:  # noqa: BLE001 — une tranche ratée n'arrête pas les autres
-            res, rows, new = {"status": "FAILED", "error": str(e)[:500]}, [], 0
-        await _log_sync(statement_id=res.get("statement_id"), start_date=_iso(cur),
-                        end_date=_iso(stop), status=res["status"], lines=len(rows),
-                        inserted=new, error=res.get("error"))
-        chunks.append({"start": _iso(cur), "end": _iso(stop), "status": res["status"],
-                       "lines": len(rows), "inserted": new, "error": res.get("error")})
-        total += len(rows)
-        inserted += new
+        results = []
+        for country, currency in countries.wallets():
+            try:
+                res = await _generate(cur, stop, country, currency)
+                rows = (_parse(res["csv"], res["statement_id"], country, currency)
+                        if res.get("csv") else [])
+                new = await _store(rows)
+            except Exception as e:  # noqa: BLE001 — un wallet raté n'arrête pas les autres
+                res, rows, new = {"status": "FAILED", "error": str(e)[:500]}, [], 0
+            results.append(res["status"])
+            chunks.append({"start": _iso(cur), "end": _iso(stop), "wallet": f"{country}/{currency}",
+                           "status": res["status"], "lines": len(rows), "inserted": new,
+                           "error": res.get("error")})
+            total += len(rows)
+            inserted += new
+        # Une tranche n'est « couverte » que si tous les wallets ont réussi.
+        failed = [c for c in chunks[-len(results):] if c["status"] != "COMPLETED"]
+        await _log_sync(statement_id=None, start_date=_iso(cur), end_date=_iso(stop),
+                        status="FAILED" if failed else "COMPLETED",
+                        lines=sum(c["lines"] for c in chunks[-len(results):]),
+                        inserted=sum(c["inserted"] for c in chunks[-len(results):]),
+                        error="; ".join(f"{c['wallet']}: {c['error']}" for c in failed)[:500] or None)
         cur = stop
     log.info("pawapay statements %s -> %s : %d lignes, %d nouvelles", _iso(start), _iso(end),
              total, inserted)
