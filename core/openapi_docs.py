@@ -69,6 +69,7 @@ SECURITY_SCHEMES = {
 _ROUTE_OPS = {
     ("post", "/pay/page"): "create_payment_page",
     ("post", "/operators/predict"): "predict_network",
+    ("get", "/pay/local-amounts"): "deposit_amounts",
     ("post", "/payout/bulk"): "initiate_payouts_bulk",
     ("post", "/payout/{transaction_ref}/cancel"): "cancel_payout",
     ("post", "/status/{transaction_ref}/resend-callback"): "resend_callback",

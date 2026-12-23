@@ -101,6 +101,11 @@ def _round(value: float, currency: str, up: bool) -> str:
     return f"{v:.{dec}f}"
 
 
+def _deposit(xaf: int, r: float, m: float, currency: str) -> str:
+    """Montant débité au client : un seul calcul, pour le paiement ET le prix affiché."""
+    return _round(xaf * r * (1 + m), currency, up=True)
+
+
 async def to_local(xaf: int, currency: str, operation: str) -> str:
     """Montant pawaPay (chaîne) pour `xaf` XAF. operation: deposit | payout."""
     cur = (currency or "").upper()
@@ -108,8 +113,19 @@ async def to_local(xaf: int, currency: str, operation: str) -> str:
         return str(int(xaf))
     r, m = await rate(cur), await margin()
     if operation == "deposit":
-        return _round(xaf * r * (1 + m), cur, up=True)
+        return _deposit(xaf, r, m, cur)
     return _round(xaf * r / (1 + m), cur, up=False)
+
+
+async def deposit_amounts(amounts: list[int]) -> dict[str, dict[str, str]]:
+    """Prix à afficher avant un dépôt : {"3000": {"KES": "657", ...}}, une entrée par
+    devise hors zone CFA. Réglages lus une seule fois ; devise sans taux : absente."""
+    await ensure()
+    over, m = await _overrides(), await margin()
+    rates = {c: 1.0 / over[c] if c in over else _auto.get(c)
+             for c in sorted(countries.CURRENCIES - countries.CFA)}
+    return {str(a): {c: _deposit(a, r, m, c) for c, r in rates.items() if r}
+            for a in amounts}
 
 
 async def to_xaf(amount: float, currency: str) -> float:

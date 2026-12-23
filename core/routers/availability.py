@@ -1,8 +1,11 @@
 """Route disponibilité : état temps réel des opérateurs (MTN, Orange…) chez un
-agrégateur et montant minimum d'un dépôt, pour savoir AVANT un /pay ou /payout
-si l'opération passera."""
+agrégateur, montant minimum d'un dépôt et prix en devise locale, pour savoir AVANT
+un /pay ou /payout si l'opération passera et ce que le client paiera."""
+
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import Field
 
 from core import aggregator_ops, availability, deposit_limits, registry
 from core.schemas.operations import PredictNetworkRequest
@@ -74,6 +77,30 @@ async def deposit_minimum(aggregator: str = Query("pawapay"),
                                   "supported_aggregators": registry.names()})
     return {"aggregator": aggregator,
             **await deposit_limits.limits(aggregator, network, ctx.app_id)}
+
+
+@router.get(
+    "/pay/local-amounts",
+    tags=["availability"],
+    summary="Prix d'un dépôt dans la devise locale du payeur",
+    responses={400: {"description": "Agrégateur sans conversion de devise."},
+               404: {"description": "Agrégateur inconnu."}},
+)
+async def deposit_local_amounts(
+    amount: list[Annotated[int, Field(gt=0)]] = Query(
+        ..., min_length=1, max_length=50, description="Montant en XAF, répétable (50 au plus)."),
+    aggregator: str = Query("pawapay"),
+    ctx: AuthContext = Depends(require_api_key),
+):
+    """Ce qui sera débité au client pour chaque montant XAF, dans chaque devise hors
+    zone franc CFA : même calcul que /pay (taux du jour + marge), à afficher comme prix
+    avant le paiement. XAF et XOF sont absents (montant inchangé), comme une devise
+    sans taux connu."""
+    if aggregator not in registry.names():
+        raise HTTPException(404, {"error": "unknown_aggregator",
+                                  "supported_aggregators": registry.names()})
+    return {"aggregator": aggregator,
+            "amounts": await aggregator_ops.call(aggregator, "deposit_amounts", amount)}
 
 
 @router.post(

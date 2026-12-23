@@ -1775,6 +1775,76 @@
         }
       }
     },
+    "/pay/local-amounts": {
+      "get": {
+        "tags": [
+          "availability"
+        ],
+        "summary": "Prix d'un dépôt dans la devise locale du payeur",
+        "description": "Ce qui sera débité au client pour chaque montant XAF, dans chaque devise hors\nzone franc CFA : même calcul que /pay (taux du jour + marge), à afficher comme prix\navant le paiement. XAF et XOF sont absents (montant inchangé), comme une devise\nsans taux connu.",
+        "operationId": "deposit_local_amounts_pay_local_amounts_get",
+        "security": [
+          {
+            "ApiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 1,
+              "maxItems": 50,
+              "description": "Montant en XAF, répétable (50 au plus).",
+              "title": "Amount"
+            },
+            "description": "Montant en XAF, répétable (50 au plus)."
+          },
+          {
+            "name": "aggregator",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "pawapay",
+              "title": "Aggregator"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Agrégateur sans conversion de devise."
+          },
+          "404": {
+            "description": "Agrégateur inconnu."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/operators/predict": {
       "post": {
         "tags": [

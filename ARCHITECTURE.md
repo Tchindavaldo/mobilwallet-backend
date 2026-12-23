@@ -34,7 +34,7 @@ ai_browser2/
 │   ├── runtime.py                État partagé entre routers (browser/llm vivants) + helpers
 │   │                             transverses (seconds_since, fmt_duration).
 │   ├── routers/                  UN APIRouter PAR DOMAINE (logique des endpoints) :
-│   │   ├── availability.py       GET /availability (état des opérateurs), GET /availability/status-page (page de statut de l'agrégateur), GET /pay/minimum (min/max d'un dépôt) + POST /operators/predict.
+│   │   ├── availability.py       GET /availability (état des opérateurs), GET /availability/status-page (page de statut de l'agrégateur), GET /pay/minimum (min/max d'un dépôt), GET /pay/local-amounts (prix en devise locale) + POST /operators/predict.
 │   │   ├── admin_statements.py   POST /admin/{agg}/statements/sync + GET /admin/{agg}/statements (paginé).
 │   │   ├── payout_ops.py         POST /payout/bulk (≤20, un appel agrégateur) + POST /payout/{ref}/cancel.
 │   │   ├── payout_guards.py      Contrôles avant débit : agrégateur/réseau stricts, source_network, anti-doublon.
@@ -159,7 +159,7 @@ ai_browser2/
 │                                 poll_payout_status (GET {base}/transaction, mapping payout_*,
 │                                 registre webhook⇄polling). Aucun navigateur/LLM/Flutterwave.
 │   └── pawapay/                  Agrégateur « API directe » (Merchant API v2, Bearer token) :
-│       ├── operations.py         predict-provider, resend-callback, fail-enqueued, payouts/bulk, paymentpage.
+│       ├── operations.py         predict-provider, prix en devise locale, resend-callback, fail-enqueued, payouts/bulk, paymentpage.
 │       ├── availability.py       GET /v2/availability (cache 60 s) -> état par réseau/opération, NOT_ENABLED si non activé sur le compte. Seule source du blocage (la page de statut ne bloque pas).
 │       ├── statements.py         Relevés (POST /v2/statements -> CSV) regroupés en 1 ligne par transaction dans
 │       │                         pawapay_statement_transactions ; synchro auto (PAWAPAY_STATEMENT_SYNC day|week|month, recouvrement 2 j).
@@ -435,3 +435,7 @@ La compta reste en XAF. Seul le montant envoyé à pawaPay est converti (`aggreg
 dépôt = XAF x taux x (1 + marge), arrondi au-dessus ; retrait = XAF x taux / (1 + marge), arrondi en
 dessous. XOF = XAF. Soldes pawaPay convertis en XAF (sans marge) pour la réconciliation. Relevés
 synchronisés pour chaque wallet (pays, devise) de `countries.wallets()`.
+
+`GET /pay/local-amounts?amount=3000&amount=7500` (clé d'app) donne le prix à AFFICHER avant le
+paiement : même fonction que le débit (`fx._deposit`), donc même montant tant que le taux n'a pas
+été relu. Devises CFA absentes (montant inchangé), devise sans taux absente.

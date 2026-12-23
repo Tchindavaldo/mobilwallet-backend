@@ -1,12 +1,12 @@
 """Opérations pawaPay hors paiement unitaire, appelées via core/aggregator_ops.py :
-prédiction d'opérateur, renvoi de callback, annulation de payout en file,
-payouts groupés (bulk) et page de paiement hébergée."""
+prédiction d'opérateur, prix en devise locale, renvoi de callback, annulation de
+payout en file, payouts groupés (bulk) et page de paiement hébergée."""
 
 import logging
 
 from fastapi import HTTPException
 
-from . import client, countries
+from . import client, countries, fx
 from .payout_flow import friendly_msg
 
 log = logging.getLogger("ai_browser2")
@@ -32,6 +32,11 @@ async def predict_network(phone: str) -> dict:
     return {"phone": r.get("phoneNumber"), "network": network_of(r.get("provider")),
             "provider": r.get("provider"), "country": r.get("country"),
             "failure": r.get("failureReason")}
+
+
+async def deposit_amounts(amounts: list[int]) -> dict[str, dict[str, str]]:
+    """Montants XAF -> montant débité dans chaque devise hors zone CFA (fx.py)."""
+    return await fx.deposit_amounts(amounts)
 
 
 async def resend_callback(kind: str, provider_id: str) -> dict:
